@@ -64,12 +64,9 @@ function createThingCard(thing, configFileName) {
   const id = thing["@iot.id"];
   const name = thing.name || "Sans nom";
   const description = thing.description || "";
-  let photo = thing.properties?.image;
-
-  // Handle photo as array or single value
-  if (Array.isArray(photo)) {
-    photo = photo.length > 0 ? photo[0] : null;
-  }
+  // First image only for the card (escaped by getThingImages)
+  const photo = Utils.getThingImages(thing)[0];
+  const photoAlt = photo?.description || photo?.caption || `Photo du point ${Utils.escapeHtml(name)}`;
 
   // Create column wrapper
   const col = document.createElement("div");
@@ -83,8 +80,9 @@ function createThingCard(thing, configFileName) {
                 <div class="card-image is-flex is-justify-content-center">
                     <img
                         style="max-height: 400px; width: auto; object-fit: contain;"
-                        src="${photo}"
-                        alt="Photo du point ${name}"
+                        src="${photo.src}"
+                        alt="${photoAlt}"
+                        ${photo.description ? `title="${photo.description}"` : ""}
                         loading="lazy"
                     >
                 </div>

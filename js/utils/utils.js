@@ -106,6 +106,64 @@ function escapeHtml(str) {
 }
 
 /**
+ * Formats a schema.org dateCreated (ISO 8601: YYYY, YYYY-MM, YYYY-MM-DD[Thh:mm...])
+ * as a French date (YYYY, MM/YYYY, DD/MM/YYYY). Unknown formats are returned as is.
+ * Parsed by regex to avoid timezone shifts of Date().
+ * @param {string} value - ISO date string
+ * @returns {string} Formatted date, or "" if empty
+ */
+function formatImageDate(value) {
+  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/.exec(value);
+  if (!m) return value;
+  const [, year, month, day] = m;
+  if (day) return `${day}/${month}/${year}`;
+  if (month) return `${month}/${year}`;
+  return year;
+}
+
+/**
+ * Normalizes thing.properties.image into a list of HTML-escaped images.
+ * Follows schema.org: each entry is either a URL string or an ImageObject
+ * ({ contentUrl | url, caption, description, dateCreated, creditText, license }).
+ * Accepts a single entry or an array of entries; invalid entries are ignored.
+ * @param {Object} thing - Thing entity from SensorThings
+ * @returns {{src: string, caption: string, description: string, date: string, credit: string, license: string}[]}
+ *   Escaped values, ready to be inserted in HTML ("" when absent)
+ */
+function getThingImages(thing) {
+  const image = thing?.properties?.image;
+  const list = Array.isArray(image) ? image : [image];
+  const str = (v) => (typeof v === "string" ? v.trim() : "");
+
+  return list
+    .map((entry) => {
+      if (typeof entry === "string") {
+        return { src: str(entry), caption: "", description: "", date: "", credit: "", license: "" };
+      }
+      if (entry && typeof entry === "object") {
+        return {
+          src: str(entry.contentUrl) || str(entry.url),
+          caption: str(entry.caption),
+          description: str(entry.description),
+          date: formatImageDate(str(entry.dateCreated)),
+          credit: str(entry.creditText),
+          license: str(entry.license),
+        };
+      }
+      return null;
+    })
+    .filter((img) => img && img.src)
+    .map((img) => ({
+      src: escapeHtml(img.src),
+      caption: escapeHtml(img.caption),
+      description: escapeHtml(img.description),
+      date: escapeHtml(img.date),
+      credit: escapeHtml(img.credit),
+      license: escapeHtml(img.license),
+    }));
+}
+
+/**
  * Debounces one or multiple function (for the filter function,let user time to type)
  * @param {Function|Function[]} funcs - Function to debounce or array of function
  * @param {number} wait - Wait time in milliseconds
@@ -372,6 +430,7 @@ export {
   parseDate,
   formatTimeAgo,
   escapeHtml,
+  getThingImages,
   debounce,
   createElement,
   downloadFile,

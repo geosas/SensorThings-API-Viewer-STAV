@@ -62,32 +62,49 @@ function renderThingDetails(thing) {
   // Render photo(s)
   if (!photoContainer) return;
 
-  const photos = thing.properties?.image;
+  const photos = Utils.getThingImages(thing);
+  const safeName = Utils.escapeHtml(thing.name || "");
 
-  if (Array.isArray(photos) && photos.length > 0) {
-    // Multiple photos
+  if (photos.length > 0) {
     photoContainer.innerHTML = photos
       .map(
-        (src, index) => `
-            <img
-                src="${Utils.escapeHtml(src)}"
-                alt="Aperçu du point ${thing.name} - image ${index + 1}"
-                style="max-width: 100%; height: auto; border-radius: 8px; margin: 4px 0;"
-                loading="lazy"
-            >
-        `,
+        ({ src, caption, description, date, credit, license }, index) => {
+          // alt = what the image shows (read by screen readers); caption is already in <figcaption>
+          const alt =
+            description ||
+            caption ||
+            `Aperçu du point ${safeName}${photos.length > 1 ? ` - image ${index + 1}` : ""}`;
+          const licenseHtml = license
+            ? /^https?:\/\//i.test(license)
+              ? `<a href="${license}" target="_blank" rel="noopener">licence</a>`
+              : license
+            : "";
+          // "le" for a full day (DD/MM/YYYY), "en" for a month, a year or free text
+          const dateText = date
+            ? `Photo prise ${/^\d{2}\/\d{2}\/\d{4}$/.test(date) ? "le" : "en"} ${date}`
+            : "";
+          const legend = [caption, dateText].filter(Boolean).join("<br>");
+          const meta = [credit, licenseHtml].filter(Boolean).join(" · ");
+          return `
+            <figure style="margin: 4px 0 12px;">
+                <img
+                    src="${src}"
+                    alt="${alt}"
+                    ${description ? `title="${description}"` : ""}
+                    style="max-width: 100%; height: auto; border-radius: 8px;"
+                    loading="lazy"
+                >
+                ${legend || meta
+              ? `<figcaption class="is-size-7 has-text-grey">
+                    ${legend}${legend && meta ? "<br>" : ""}${meta ? `<span class="is-italic">${meta}</span>` : ""}
+                </figcaption>`
+              : ""
+            }
+            </figure>
+        `;
+        },
       )
       .join("");
-  } else if (photos && typeof photos === "string") {
-    // Single photo
-    photoContainer.innerHTML = `
-            <img
-                src="${Utils.escapeHtml(photos)}"
-                alt="Aperçu du point ${thing.name}"
-                style="max-width: 100%; height: auto; border-radius: 8px;"
-                loading="lazy"
-            >
-        `;
   } else {
     // No photo
     photoContainer.innerHTML =
